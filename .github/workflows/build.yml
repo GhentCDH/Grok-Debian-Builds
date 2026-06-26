@@ -22,7 +22,7 @@ jobs:
       should_build: ${{ steps.ref.outputs.should_build }}
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - id: ref
         env:
@@ -58,8 +58,8 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build ${{ matrix.label }}
         run: |
@@ -73,7 +73,7 @@ jobs:
             --build-arg DIST_LABEL="${{ matrix.label }}" \
             .
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: grok-${{ matrix.label }}
           path: dist/*.tar.gz
@@ -87,9 +87,9 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: grok-${{ matrix.label }}
           path: dist
@@ -113,14 +113,14 @@ jobs:
     if: needs.resolve.outputs.should_build == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           merge-multiple: true
 
       - run: ls -lR artifacts
 
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@v3
         with:
           tag_name: grok-${{ needs.resolve.outputs.grok_ref }}
           name: Grok ${{ needs.resolve.outputs.grok_ref }} (Debian/Ubuntu binaries)

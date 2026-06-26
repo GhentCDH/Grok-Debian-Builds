@@ -65,6 +65,31 @@ tar xzf grok-v20.3.5-ubuntu-24.04-amd64.tar.gz
 
 No `LD_LIBRARY_PATH` needed — run the binary in place from the extracted folder.
 
+## Install (`install.sh`)
+
+`install.sh` detects the current distro, fetches the matching release tarball, unpacks
+it, and puts the `grk_*` tools on `PATH` via symlinks.
+
+```bash
+./install.sh                 # per-user: ~/.local/bin  (unpacks into ./dist)
+./install.sh --global        # system-wide: /usr/local/bin (unpacks into /opt/grok, uses sudo)
+./install.sh --from-dist     # install an already-built ./dist tarball (offline; no download)
+./install.sh --version v20.3.5
+./install.sh --uninstall     # remove the symlinks and the unpacked tree
+```
+
+- Downloads from `GhentCDH/Grok-Debian-Builds` by default; override with the
+  `GROK_RELEASE_REPO` env var. Only `curl` + `tar` are required (and `curl` only when
+  actually downloading).
+- Distro detection covers the four supported targets; use `--label <distro>` to override
+  (e.g. on a derivative distribution).
+- **The shared libraries are not installed separately.** The binaries carry RPATH
+  `$ORIGIN/../lib`, and on real execution Linux resolves `$ORIGIN` from the binary's true
+  path (symlinks followed), so the symlinked tool finds the bundled `lib/` in its unpacked
+  tree. Only the binaries are symlinked. (Note: `ldd <symlink>` is misleading here — it
+  computes `$ORIGIN` from the symlink's own directory; `ldd $(readlink -f <symlink>)` or
+  simply running the tool shows the true resolution.)
+
 ## Automated builds (GitHub Actions)
 
 The workflow [`.github/workflows/build.yml`](.github/workflows/build.yml):

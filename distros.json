@@ -1,0 +1,30 @@
+[
+  {
+    "label": "debian-bookworm",
+    "base": "debian:bookworm",
+    "cc": "clang-16",
+    "cxx": "clang++-16",
+    "extra_pkgs": "clang-16"
+  },
+  {
+    "label": "debian-trixie",
+    "base": "debian:trixie",
+    "cc": "gcc",
+    "cxx": "g++",
+    "extra_pkgs": "g++"
+  },
+  {
+    "label": "ubuntu-24.04",
+    "base": "ubuntu:24.04",
+    "cc": "gcc",
+    "cxx": "g++",
+    "extra_pkgs": "g++"
+  },
+  {
+    "label": "ubuntu-26.04",
+    "base": "ubuntu:26.04",
+    "cc": "gcc",
+    "cxx": "g++",
+    "extra_pkgs": "g++"
+  }
+]

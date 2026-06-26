@@ -1,0 +1,136 @@
+name: build-grok
+
+on:
+  workflow_dispatch:
+    inputs:
+      grok_ref:
+        description: "Grok tag to build (blank = latest release)"
+        required: false
+        default: ""
+  schedule:
+    # Daily watcher: builds when Grok publishes a tag we haven't released yet.
+    - cron: "17 4 * * *"
+
+permissions:
+  contents: write
+
+jobs:
+  resolve:
+    runs-on: ubuntu-latest
+    outputs:
+      grok_ref: ${{ steps.ref.outputs.grok_ref }}
+      should_build: ${{ steps.ref.outputs.should_build }}
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ref="${{ github.event.inputs.grok_ref }}"
+          if [ -z "$ref" ]; then
+            ref="$(gh api repos/GrokImageCompression/grok/releases/latest --jq .tag_name)"
+          fi
+
+          should_build=true
+          # Watcher: on the scheduled run, skip if we already published this version.
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            if gh release view "grok-$ref" -R "${{ github.repository }}" >/dev/null 2>&1; then
+              should_build=false
+            fi
+          fi
+
+          echo "grok_ref=$ref"           >> "$GITHUB_OUTPUT"
+          echo "should_build=$should_build" >> "$GITHUB_OUTPUT"
+          echo "Resolved grok_ref=$ref should_build=$should_build"
+
+      # Single source of truth for the distro list, shared with local build.sh.
+      - id: matrix
+        run: |
+          echo "matrix=$(jq -c '{include: .}' distros.json)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: resolve
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.label }}
+        run: |
+          docker buildx build \
+            --output type=local,dest=./dist \
+            --build-arg BASE_IMAGE="${{ matrix.base }}" \
+            --build-arg GROK_REF="${{ needs.resolve.outputs.grok_ref }}" \
+            --build-arg CC="${{ matrix.cc }}" \
+            --build-arg CXX="${{ matrix.cxx }}" \
+            --build-arg EXTRA_PKGS="${{ matrix.extra_pkgs }}" \
+            --build-arg DIST_LABEL="${{ matrix.label }}" \
+            .
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: grok-${{ matrix.label }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+
+  test:
+    needs: [resolve, build]
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.resolve.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: grok-${{ matrix.label }}
+          path: dist
+
+      - name: Fetch sample images
+        run: ./test/fetch-samples.sh
+
+      # Validate the freshly-built tarball inside its matching distro container:
+      # real images through the IIIF profiles, checked with jpylyzer + roundtrip.
+      - name: Validate ${{ matrix.label }}
+        run: |
+          tarball="$(ls dist/grok-*-${{ matrix.label }}-amd64.tar.gz | head -1)"
+          docker run --rm \
+            -v "$PWD/$tarball:/in/tarball.tar.gz:ro" \
+            -v "$PWD/test/samples:/in/samples:ro" \
+            -v "$PWD/test/validate.sh:/in/validate.sh:ro" \
+            "${{ matrix.base }}" bash /in/validate.sh /in/tarball.tar.gz /in/samples /out
+
+  release:
+    needs: [resolve, build, test]
+    if: needs.resolve.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - run: ls -lR artifacts
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: grok-${{ needs.resolve.outputs.grok_ref }}
+          name: Grok ${{ needs.resolve.outputs.grok_ref }} (Debian/Ubuntu binaries)
+          files: artifacts/*.tar.gz
+          body: |
+            Unofficial binary builds of Grok ${{ needs.resolve.outputs.grok_ref }}
+            for Debian/Ubuntu (amd64).
+
+            Each tarball contains the `grk_*` command-line tools and the bundled
+            shared libraries. Extract and run `./bin/grk_compress` directly — the
+            binaries locate the libraries via RPATH, so no `LD_LIBRARY_PATH` is needed.
+
+            Build each target on its matching distro (or newer).

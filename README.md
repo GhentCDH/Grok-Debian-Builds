@@ -133,15 +133,6 @@ it back through `grk_decompress`.
     Not a build defect, so it doesn't fail the run.
   - `FAIL` — bad compress, invalid output, or failed roundtrip.
 
-### Known HTJ2K quirk
-
-grok v20.x writes `.jph` files whose `ftyp` **compatibility list omits the `jph `
-brand** (it lists only `jp2 `), so jpylyzer flags `compatibilityListIsValid=False`.
-The file is otherwise conformant and decodes fine. The test therefore treats a
-`.jph` as valid when that is the **only** jpylyzer failure (any other failure is a
-real `FAIL`). This is an upstream grok issue worth reporting — a one-line fix in its
-JPH `ftyp` writer.
-
 ## Bookworm notes
 
 If the bookworm build fails because `clang-16` isn't available or libstdc++-12's

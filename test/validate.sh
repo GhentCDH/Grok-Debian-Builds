@@ -14,11 +14,7 @@
 #   FAIL  - a real problem (bad compress, invalid output, or failed roundtrip).
 #
 # jpylyzer policy:
-#   .jp2  - must be fully valid (isValid=True).
-#   .jph  - fully valid, OR invalid ONLY on `compatibilityListIsValid` (a known
-#           grok v20.x quirk: the ftyp compatibility list omits the 'jph ' brand;
-#           the file is otherwise conformant and decodes fine). Any OTHER jpylyzer
-#           failure on a .jph is a real FAIL.
+#   .jp2/.jph - must be fully valid (isValid=True).
 #
 # Usage (inside container): validate.sh <tarball.tar.gz> <samples_dir> <out_dir>
 #
@@ -125,11 +121,7 @@ while IFS= read -r img; do
     mapfile -t jr < <("$PYTHON" /tmp/jpyl_parse.py "$outdir/_jpyl.xml")
     isvalid="${jr[0]:-}"; failing="${jr[1]:-}"
     detail=""
-    if [ "$isvalid" = "True" ]; then
-      :
-    elif [ "$fmtflag" = "jph" ] && [ "$failing" = "compatibilityListIsValid" ]; then
-      detail="(tolerated: jph ftyp compat-list)"
-    else
+    if [ "$isvalid" != "True" ]; then
       fail=$((fail+1)); row "$bn" "$pname" "FAIL" "jpylyzer invalid: ${failing:-unknown}"; continue
     fi
 

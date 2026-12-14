@@ -42,9 +42,11 @@ requirements are the base system libraries every Debian/Ubuntu install already h
 > rejects `add_subdirectory`), so the build uses `-DGRK_BUILD_JPEG=OFF` and links
 > the system `libjpeg-turbo`, which is then bundled into the tarball.
 
-> Mercury note: Grok v21+ has an optional Rust "mercury" decode fast path that
-> needs cargo/rustc ≥ 1.87 (edition 2024), newer than any target distro ships. The
-> build uses `-DGRK_BUILD_MERCURY=OFF`; Grok then uses its standard C++ decoder.
+> Mercury note: Grok v21+ includes "mercury", a Rust fast path built with cargo
+> into a static lib linked into `libgrokj2k`. It needs rustc ≥ 1.87 (edition 2024),
+> newer than any target distro ships, so the Dockerfile installs a pinned toolchain
+> with rustup (`RUST_VERSION` build arg). Rust is build-time only: the tarball needs
+> no Rust runtime. The build fetches Mercury's crates from crates.io.
 
 ## Local builds (for testing)
 

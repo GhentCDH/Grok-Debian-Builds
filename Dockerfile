@@ -17,6 +17,9 @@ ARG CC=gcc
 ARG CXX=g++
 ARG EXTRA_PKGS=g++
 ARG DIST_LABEL=unknown
+# Rust toolchain for Grok's "mercury" fast path (needs rustc >= 1.87, edition
+# 2024). Pinned for reproducible builds; bump deliberately.
+ARG RUST_VERSION=1.100.1
 
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -24,11 +27,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 # external -dev deps are zlib and libjpeg. (Grok's bundled libjpeg-turbo cannot be
 # built in-tree in v20.x — it rejects add_subdirectory — so we build with
 # GRK_BUILD_JPEG=OFF and link the system libjpeg-turbo instead.)
-# Grok v21+ also has an optional Rust "mercury" decode fast path that needs
-# cargo/rustc >= 1.87 (edition 2024), newer than any target distro ships, so we
-# build with GRK_BUILD_MERCURY=OFF; Grok falls back to its C++ decoder.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
+        curl \
         git \
         cmake \
         ninja-build \
@@ -40,6 +41,21 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         xz-utils \
         ${EXTRA_PKGS} \
     && rm -rf /var/lib/apt/lists/*
+
+# Grok v21+ builds its Rust "mercury" decode/encode fast path (GRK_BUILD_MERCURY,
+# on by default) with cargo, as a static lib linked into libgrokj2k. Every target
+# distro's packaged rustc is older than the required 1.87, so install a pinned
+# toolchain with rustup. Build-time only: nothing Rust ships in the tarball.
+# cargo links with `cc` by default, which doesn't exist on clang-only targets
+# (bookworm/clang-16), so link with the configured C compiler instead.
+ENV RUSTUP_HOME=/opt/rustup \
+    CARGO_HOME=/opt/cargo \
+    PATH=/opt/cargo/bin:$PATH \
+    CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER=${CC}
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+        | sh -s -- -y --no-modify-path --profile minimal \
+            --default-toolchain "${RUST_VERSION}" \
+    && cargo --version && rustc --version
 
 WORKDIR /work
 
@@ -56,7 +72,7 @@ RUN cmake -S src -B build -G Ninja \
         -DGRK_BUILD_CODEC=ON \
         -DGRK_BUILD_JPEG=OFF \
         -DGRK_ENABLE_LIBCURL=OFF \
-        -DGRK_BUILD_MERCURY=OFF \
+        -DGRK_BUILD_MERCURY=ON \
         -DBUILD_TESTING=OFF \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_INSTALL_RPATH='$ORIGIN/../lib' \

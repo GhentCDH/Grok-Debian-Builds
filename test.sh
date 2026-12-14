@@ -35,7 +35,7 @@ for i in $(seq 0 $((count - 1))); do
   [ -z "$FILTER" ] || [ "$FILTER" = "$label" ] || continue
   matched=$((matched + 1))
 
-  tarball="$(ls dist/grok-*-"${label}"-amd64.tar.gz 2>/dev/null | head -1 || true)"
+  tarball="$(ls -t dist/grok-*-"${label}"-amd64.tar.gz 2>/dev/null | head -1 || true)"  # newest build
   if [ -z "$tarball" ]; then
     echo "SKIP ${label}: no tarball in ./dist (run ./build.sh <ref> ${label})"; overall=1; continue
   fi

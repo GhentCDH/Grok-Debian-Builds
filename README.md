@@ -42,6 +42,10 @@ requirements are the base system libraries every Debian/Ubuntu install already h
 > rejects `add_subdirectory`), so the build uses `-DGRK_BUILD_JPEG=OFF` and links
 > the system `libjpeg-turbo`, which is then bundled into the tarball.
 
+> Mercury note: Grok v21+ has an optional Rust "mercury" decode fast path that
+> needs cargo/rustc ≥ 1.87 (edition 2024), newer than any target distro ships. The
+> build uses `-DGRK_BUILD_MERCURY=OFF`; Grok then uses its standard C++ decoder.
+
 ## Local builds (for testing)
 
 Requirements: Docker (with buildx), `jq`, `curl`.

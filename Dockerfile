@@ -24,6 +24,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 # external -dev deps are zlib and libjpeg. (Grok's bundled libjpeg-turbo cannot be
 # built in-tree in v20.x — it rejects add_subdirectory — so we build with
 # GRK_BUILD_JPEG=OFF and link the system libjpeg-turbo instead.)
+# Grok v21+ also has an optional Rust "mercury" decode fast path that needs
+# cargo/rustc >= 1.87 (edition 2024), newer than any target distro ships, so we
+# build with GRK_BUILD_MERCURY=OFF; Grok falls back to its C++ decoder.
 RUN apt-get update && apt-get install -y --no-install-recommends \
         ca-certificates \
         git \
@@ -53,6 +56,7 @@ RUN cmake -S src -B build -G Ninja \
         -DGRK_BUILD_CODEC=ON \
         -DGRK_BUILD_JPEG=OFF \
         -DGRK_ENABLE_LIBCURL=OFF \
+        -DGRK_BUILD_MERCURY=OFF \
         -DBUILD_TESTING=OFF \
         -DCMAKE_INSTALL_PREFIX=/usr \
         -DCMAKE_INSTALL_RPATH='$ORIGIN/../lib' \
